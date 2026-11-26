@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Refleks Savaşı - OYNA!</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: white;
+      background: #0f0c29;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      z-index: 10;
+    }
+
+    .topbar a {
+      color: white;
+      text-decoration: none;
+      font-weight: bold;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 8px 16px;
+      border-radius: 999px;
+    }
+
+    .best {
+      background: rgba(0, 0, 0, 0.35);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-weight: bold;
+    }
+
+    #screen {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    #screen.start  { background: linear-gradient(160deg, #302b63, #24243e); }
+    #screen.wait   { background: #e53935; }
+    #screen.go     { background: #2ecc71; }
+    #screen.early  { background: #f39c12; }
+    #screen.result { background: linear-gradient(160deg, #302b63, #24243e); }
+
+    #icon  { font-size: 5rem; }
+    #title { font-size: clamp(2rem, 8vw, 4rem); font-weight: 900; margin: 10px 0; }
+    #sub   { font-size: 1.2rem; opacity: 0.9; max-width: 420px; }
+
+    #score {
+      font-size: clamp(3rem, 14vw, 7rem);
+      font-weight: 900;
+      margin: 10px 0 0;
+    }
+
+    #rating { font-size: 1.5rem; margin: 6px 0 20px; }
+
+    .btn {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 14px 36px;
+      border-radius: 999px;
+      border: none;
+      background: white;
+      color: #222;
+      font-size: 1.2rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <a href="index.html">← Ana Sayfa</a>
+    <div class="best">🏆 En iyi: <span id="bestText">-</span></div>
+  </div>
+
+  <div id="screen" class="start">
+    <div id="icon">⚡</div>
+    <div id="title">Refleks Savaşı</div>
+    <div id="sub">Ekran yeşile dönünce olabildiğince hızlı dokun. Başlamak için dokun!</div>
+    <div id="score" class="hidden"></div>
+    <div id="rating" class="hidden"></div>
+    <button id="againBtn" class="btn hidden">Tekrar Oyna</button>
+  </div>
+
+  <script>
+    var screenEl = document.getElementById("screen");
+    var iconEl = document.getElementById("icon");
+    var titleEl = document.getElementById("title");
+    var subEl = document.getElementById("sub");
+    var scoreEl = document.getElementById("score");
+    var ratingEl = document.getElementById("rating");
+    var againBtn = document.getElementById("againBtn");
+    var bestText = document.getElementById("bestText");
+
+    var state = "start";   // start, wait, go, early, result
+    var timer = null;
+    var goTime = 0;
+    var best = null;
+
+    // En iyi skoru tarayıcıdan oku
+    try {
+      var saved = localStorage.getItem("oyna_refleks_best");
+      if (saved) {
+        best = parseInt(saved, 10);
+        bestText.textContent = best + " ms";
+      }
+    } catch (e) {}
+
+    function setScreen(cls) {
+      screenEl.className = cls;
+    }
+
+    function showStart() {
+      state = "start";
+      setScreen("start");
+      iconEl.textContent = "⚡";
+      titleEl.textContent = "Refleks Savaşı";
+      subEl.textContent = "Ekran yeşile dönünce olabildiğince hızlı dokun. Başlamak için dokun!";
+      subEl.classList.remove("hidden");
+      scoreEl.classList.add("hidden");
+      ratingEl.classList.add("hidden");
+      againBtn.classList.add("hidden");
+    }
+
+    function startRound() {
+      state = "wait";
+      setScreen("wait");
+      iconEl.textContent = "🔴";
+      titleEl.textContent = "Bekle...";
+      subEl.textContent = "Yeşil olunca dokun!";
+      subEl.classList.remove("hidden");
+      scoreEl.classList.add("hidden");
+      ratingEl.classList.add("hidden");
+      againBtn.classList.add("hidden");
+
+      var delay = 1500 + Math.random() * 3500; // 1.5 - 5 saniye
+      timer = setTimeout(function () {
+        state = "go";
+        setScreen("go");
+        iconEl.textContent = "🟢";
+        titleEl.textContent = "ŞİMDİ DOKUN!";
+        subEl.classList.add("hidden");
+        goTime = performance.now();
+      }, delay);
+    }
+
+    function tooEarly() {
+      clearTimeout(timer);
+      state = "early";
+      setScreen("early");
+      iconEl.textContent = "😅";
+      titleEl.textContent = "Çok erken!";
+      subEl.textContent = "Yeşili beklemen gerekiyordu. Tekrar denemek için dokun.";
+      subEl.classList.remove("hidden");
+    }
+
+    function showResult(ms) {
+      state = "result";
+      setScreen("result");
+
+      var isRecord = (best === null || ms < best);
+      if (isRecord) {
+        best = ms;
+        bestText.textContent = best + " ms";
+        try { localStorage.setItem("oyna_refleks_best", String(best)); } catch (e) {}
+      }
+
+      var rating;
+      if (ms < 200) rating = "🚀 Şimşek gibisin!";
+      else if (ms < 250) rating = "🔥 Harika refleks!";
+      else if (ms < 350) rating = "👍 Gayet iyi!";
+      else if (ms < 500) rating = "🙂 Fena değil, tekrar dene!";
+      else rating = "🐢 Biraz daha hızlı olabilirsin!";
+
+      iconEl.textContent = isRecord ? "🏆" : "⏱️";
+      titleEl.textContent = isRecord ? "Yeni rekor!" : "Süren";
+      subEl.classList.add("hidden");
+      scoreEl.textContent = ms + " ms";
+      ratingEl.textContent = rating;
+      scoreEl.classList.remove("hidden");
+      ratingEl.classList.remove("hidden");
+      againBtn.classList.remove("hidden");
+    }
+
+    function handleTap(e) {
+      if (e.target.closest("a")) return;
+
+      if (state === "start" || state === "early") {
+        startRound();
+      } else if (state === "wait") {
+        tooEarly();
+      } else if (state === "go") {
+        var ms = Math.round(performance.now() - goTime);
+        showResult(ms);
+      } else if (state === "result") {
+        if (e.target === againBtn) startRound();
+      }
+    }
+
+    screenEl.addEventListener("pointerdown", handleTap);
+  </script>
+
+</body>
+</html>
