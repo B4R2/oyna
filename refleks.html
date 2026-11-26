@@ -72,12 +72,12 @@
       margin: 10px 0 0;
     }
 
-    #rating { font-size: 1.5rem; margin: 6px 0 20px; }
+    #rating { font-size: 1.5rem; margin: 6px 0 20px; max-width: 420px; }
 
     .btn {
       display: inline-block;
-      margin-top: 10px;
-      padding: 14px 36px;
+      margin: 8px 6px 0;
+      padding: 14px 32px;
       border-radius: 999px;
       border: none;
       background: white;
@@ -85,6 +85,11 @@
       font-size: 1.2rem;
       font-weight: bold;
       cursor: pointer;
+    }
+
+    .btn.share {
+      background: linear-gradient(90deg, #ff6ec4, #7873f5);
+      color: white;
     }
 
     .hidden { display: none; }
@@ -100,13 +105,18 @@
   <div id="screen" class="start">
     <div id="icon">⚡</div>
     <div id="title">Refleks Savaşı</div>
-    <div id="sub">Ekran yeşile dönünce olabildiğince hızlı dokun. Başlamak için dokun!</div>
+    <div id="sub"></div>
     <div id="score" class="hidden"></div>
     <div id="rating" class="hidden"></div>
-    <button id="againBtn" class="btn hidden">Tekrar Oyna</button>
+    <div>
+      <button id="againBtn" class="btn hidden">Tekrar Oyna</button>
+      <button id="shareBtn" class="btn share hidden">📤 Meydan Oku</button>
+    </div>
   </div>
 
   <script>
+    var SITE_URL = "https://b4r2.github.io/oyna/refleks.html";
+
     var screenEl = document.getElementById("screen");
     var iconEl = document.getElementById("icon");
     var titleEl = document.getElementById("title");
@@ -114,12 +124,22 @@
     var scoreEl = document.getElementById("score");
     var ratingEl = document.getElementById("rating");
     var againBtn = document.getElementById("againBtn");
+    var shareBtn = document.getElementById("shareBtn");
     var bestText = document.getElementById("bestText");
 
     var state = "start";   // start, wait, go, early, result
     var timer = null;
     var goTime = 0;
     var best = null;
+    var lastScore = 0;
+    var challenge = null;  // arkadaşın skoru
+
+    // Bağlantıdan gelen meydan okuma skorunu oku
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var c = parseInt(params.get("meydan"), 10);
+      if (c > 50 && c < 5000) challenge = c;
+    } catch (e) {}
 
     // En iyi skoru tarayıcıdan oku
     try {
@@ -134,16 +154,28 @@
       screenEl.className = cls;
     }
 
-    function showStart() {
-      state = "start";
-      setScreen("start");
-      iconEl.textContent = "⚡";
-      titleEl.textContent = "Refleks Savaşı";
-      subEl.textContent = "Ekran yeşile dönünce olabildiğince hızlı dokun. Başlamak için dokun!";
-      subEl.classList.remove("hidden");
+    function startText() {
+      if (challenge) {
+        return "Arkadaşın " + challenge + " ms yaptı. Onu geçebilir misin? Başlamak için dokun!";
+      }
+      return "Ekran yeşile dönünce olabildiğince hızlı dokun. Başlamak için dokun!";
+    }
+
+    function hideResultParts() {
       scoreEl.classList.add("hidden");
       ratingEl.classList.add("hidden");
       againBtn.classList.add("hidden");
+      shareBtn.classList.add("hidden");
+    }
+
+    function showStart() {
+      state = "start";
+      setScreen("start");
+      iconEl.textContent = challenge ? "🥊" : "⚡";
+      titleEl.textContent = challenge ? "Meydan okundu!" : "Refleks Savaşı";
+      subEl.textContent = startText();
+      subEl.classList.remove("hidden");
+      hideResultParts();
     }
 
     function startRound() {
@@ -153,9 +185,7 @@
       titleEl.textContent = "Bekle...";
       subEl.textContent = "Yeşil olunca dokun!";
       subEl.classList.remove("hidden");
-      scoreEl.classList.add("hidden");
-      ratingEl.classList.add("hidden");
-      againBtn.classList.add("hidden");
+      hideResultParts();
 
       var delay = 1500 + Math.random() * 3500; // 1.5 - 5 saniye
       timer = setTimeout(function () {
@@ -180,6 +210,7 @@
 
     function showResult(ms) {
       state = "result";
+      lastScore = ms;
       setScreen("result");
 
       var isRecord = (best === null || ms < best);
@@ -196,6 +227,12 @@
       else if (ms < 500) rating = "🙂 Fena değil, tekrar dene!";
       else rating = "🐢 Biraz daha hızlı olabilirsin!";
 
+      if (challenge) {
+        if (ms < challenge) rating += " Arkadaşını geçtin! 🎉";
+        else if (ms === challenge) rating += " Arkadaşınla berabere! 🤝";
+        else rating += " Arkadaşın " + challenge + " ms yapmıştı, bir daha dene!";
+      }
+
       iconEl.textContent = isRecord ? "🏆" : "⏱️";
       titleEl.textContent = isRecord ? "Yeni rekor!" : "Süren";
       subEl.classList.add("hidden");
@@ -204,6 +241,25 @@
       scoreEl.classList.remove("hidden");
       ratingEl.classList.remove("hidden");
       againBtn.classList.remove("hidden");
+      shareBtn.classList.remove("hidden");
+      shareBtn.textContent = "📤 Meydan Oku";
+    }
+
+    function shareScore() {
+      var link = SITE_URL + "?meydan=" + lastScore;
+      var text = "⚡ OYNA! Refleks Savaşı'nda " + lastScore + " ms yaptım! Beni geçebilir misin?";
+
+      if (navigator.share) {
+        navigator.share({ title: "OYNA!", text: text, url: link }).catch(function () {});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text + " " + link).then(function () {
+          shareBtn.textContent = "✅ Bağlantı kopyalandı!";
+        }).catch(function () {
+          shareBtn.textContent = "Kopyalanamadı :(";
+        });
+      } else {
+        shareBtn.textContent = "Bu tarayıcı desteklemiyor";
+      }
     }
 
     function handleTap(e) {
@@ -222,6 +278,9 @@
     }
 
     screenEl.addEventListener("pointerdown", handleTap);
+    shareBtn.addEventListener("click", shareScore);
+
+    showStart();
   </script>
 
 </body>
